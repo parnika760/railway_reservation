@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Bookings - Railway Reservation System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="/dashboard.html" class="navbar-brand">Railway Reservation</a>
+            <ul class="navbar-menu">
+                <li><a href="/dashboard.html">Home</a></li>
+                <li><a href="/search-trains.html">Search Trains</a></li>
+                <li><a href="/my-bookings.html">My Bookings</a></li>
+                <li><a href="/payment-history.html">Payment History</a></li>
+                <li><a href="/profile.html">Profile</a></li>
+            </ul>
+            <div class="navbar-user"></div>
+        </div>
+    </nav>
+
+    <div class="container" style="margin-top: 2rem;">
+        <div class="card">
+            <div class="card-header">My Bookings</div>
+            <div id="bookingsList">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cancel Confirmation Modal -->
+    <div id="cancelModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Cancel Booking</h2>
+                <button class="modal-close" onclick="closeCancelModal()">&times;</button>
+            </div>
+            <p>Are you sure you want to cancel this booking? The amount will be refunded to your account.</p>
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                <button class="btn btn-danger" onclick="confirmCancel()" style="flex: 1;">Yes, Cancel</button>
+                <button class="btn btn-secondary" onclick="closeCancelModal()" style="flex: 1;">No, Keep</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script>
+        protectPage();
+
+        let bookingToCancel = null;
+
+        async function loadBookings() {
+            try {
+                const response = await apiRequest('/bookings/user');
+                const bookings = response.data;
+
+                const container = document.getElementById('bookingsList');
+
+                if (bookings.length === 0) {
+                    container.innerHTML = `
+                        <p class="text-center">No bookings found. <a href="/search-trains.html">Book now</a></p>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = bookings.map(booking => `
+                    <div class="booking-card">
+                        <div class="booking-header">
+                            <div>
+                                <h3>${booking.train.trainName} (${booking.train.trainNumber})</h3>
+                                <p>${booking.train.sourceStation} → ${booking.train.destinationStation}</p>
+                            </div>
+                            <span class="badge ${booking.bookingStatus === 'CONFIRMED' ? 'badge-success' : 'badge-danger'}">
+                                ${booking.bookingStatus}
+                            </span>
+                        </div>
+                        <div class="booking-details">
+                            <div class="detail-item">
+                                <span class="detail-label">PNR</span>
+                                <span class="detail-value">${booking.pnr}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Passenger Name</span>
+                                <span class="detail-value">${booking.passengerName}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Age</span>
+                                <span class="detail-value">${booking.passengerAge}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Gender</span>
+                                <span class="detail-value">${booking.passengerGender}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Seat Number</span>
+                                <span class="detail-value">${booking.seatNumber}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Journey Date</span>
+                                <span class="detail-value">${formatDate(booking.journeyDate)}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Booking Date</span>
+                                <span class="detail-value">${formatDate(booking.bookingDate)}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Fare</span>
+                                <span class="detail-value">${formatCurrency(booking.totalFare)}</span>
+                            </div>
+                        </div>
+                        ${booking.bookingStatus === 'CONFIRMED' ? `
+                            <div style="margin-top: 1rem; text-align: right;">
+                                <button class="btn btn-danger" onclick="openCancelModal(${booking.id})">
+                                    Cancel Booking
+                                </button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `).join('');
+            } catch (error) {
+                document.getElementById('bookingsList').innerHTML = 
+                    `<p class="text-center">Error loading bookings: ${error.message}</p>`;
+            }
+        }
+
+        function openCancelModal(bookingId) {
+            bookingToCancel = bookingId;
+            document.getElementById('cancelModal').classList.add('active');
+        }
+
+        function closeCancelModal() {
+            bookingToCancel = null;
+            document.getElementById('cancelModal').classList.remove('active');
+        }
+
+        async function confirmCancel() {
+            if (!bookingToCancel) return;
+
+            try {
+                showLoading();
+                const response = await apiRequest(`/bookings/cancel/${bookingToCancel}`, {
+                    method: 'DELETE'
+                });
+                hideLoading();
+
+                if (response.success) {
+                    showAlert('Booking cancelled successfully. Refund processed.', 'success');
+                    closeCancelModal();
+                    loadBookings(); // Reload bookings
+                }
+            } catch (error) {
+                hideLoading();
+                showAlert(error.message, 'error');
+            }
+        }
+
+        // Close modal on outside click
+        document.getElementById('cancelModal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) {
+                closeCancelModal();
+            }
+        });
+
+        loadBookings();
+    </script>
+</body>
+</html>

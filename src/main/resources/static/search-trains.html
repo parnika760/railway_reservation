@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Trains - Railway Reservation System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="/dashboard.html" class="navbar-brand">Railway Reservation</a>
+            <ul class="navbar-menu">
+                <li><a href="/dashboard.html">Home</a></li>
+                <li><a href="/search-trains.html">Search Trains</a></li>
+                <li><a href="/my-bookings.html">My Bookings</a></li>
+                <li><a href="/payment-history.html">Payment History</a></li>
+                <li><a href="/profile.html">Profile</a></li>
+            </ul>
+            <div class="navbar-user"></div>
+        </div>
+    </nav>
+
+    <div class="container" style="margin-top: 2rem;">
+        <div class="card">
+            <div class="card-header">Search Trains</div>
+            
+            <form id="searchForm" class="search-form">
+                <div class="form-group">
+                    <label class="form-label">Source Station</label>
+                    <input type="text" id="source" class="form-input" required 
+                           placeholder="Enter source station">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Destination Station</label>
+                    <input type="text" id="destination" class="form-input" required 
+                           placeholder="Enter destination station">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Journey Date</label>
+                    <input type="date" id="journeyDate" class="form-input" required>
+                </div>
+
+                <div class="form-group" style="display: flex; align-items: flex-end;">
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Search</button>
+                </div>
+            </form>
+        </div>
+
+        <div id="searchResults"></div>
+    </div>
+
+    <!-- Booking Modal -->
+    <div id="bookingModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Book Ticket</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="bookingForm">
+                <input type="hidden" id="trainId">
+                <input type="hidden" id="bookingJourneyDate">
+
+                <div class="form-group">
+                    <label class="form-label">Passenger Name</label>
+                    <input type="text" id="passengerName" class="form-input" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Age</label>
+                    <input type="number" id="passengerAge" class="form-input" required min="1" max="120">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Gender</label>
+                    <select id="passengerGender" class="form-select" required>
+                        <option value="">Select Gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-success btn-block">Confirm Booking</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script>
+        protectPage();
+
+        // Set minimum date to today
+        document.getElementById('journeyDate').min = new Date().toISOString().split('T')[0];
+
+        // Search trains
+        document.getElementById('searchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const source = document.getElementById('source').value;
+            const destination = document.getElementById('destination').value;
+            const date = document.getElementById('journeyDate').value;
+
+            try {
+                showLoading();
+                const response = await apiRequest(`/trains/search?source=${encodeURIComponent(source)}&destination=${encodeURIComponent(destination)}&date=${date}`);
+                hideLoading();
+
+                const trains = response.data;
+                const resultsDiv = document.getElementById('searchResults');
+
+                if (trains.length === 0) {
+                    resultsDiv.innerHTML = `
+                        <div class="card">
+                            <p class="text-center">No trains found for the selected route and date.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                resultsDiv.innerHTML = `
+                    <div class="card">
+                        <div class="card-header">Available Trains (${trains.length})</div>
+                        <div class="train-list">
+                            ${trains.map(train => `
+                                <div class="train-card">
+                                    <div class="train-info">
+                                        <h3>${train.trainName}</h3>
+                                        <p>${train.trainNumber}</p>
+                                        <div class="train-route">
+                                            <span>${train.sourceStation}</span>
+                                            <span>→</span>
+                                            <span>${train.destinationStation}</span>
+                                        </div>
+                                        <div class="train-details">
+                                            <p>Departure: ${formatTime(train.departureTime)} | Arrival: ${formatTime(train.arrivalTime)}</p>
+                                        </div>
+                                    </div>
+                                    <div class="train-availability">
+                                        <p><strong>Available Seats</strong></p>
+                                        <p class="stat-number" style="font-size: 2rem;">${train.availableSeats}</p>
+                                        <p>Fare: ${formatCurrency(train.fare)}</p>
+                                    </div>
+                                    <div class="train-actions">
+                                        ${train.availableSeats > 0 
+                                            ? `<button class="btn btn-primary" onclick="openBookingModal(${train.id}, '${date}')">Book Now</button>`
+                                            : `<span class="badge badge-danger">Sold Out</span>`
+                                        }
+                                        <button class="btn btn-secondary mt-2" onclick="viewSeats(${train.id})">View Seats</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            } catch (error) {
+                hideLoading();
+                showAlert(error.message, 'error');
+            }
+        });
+
+        // Open booking modal
+        function openBookingModal(trainId, journeyDate) {
+            document.getElementById('trainId').value = trainId;
+            document.getElementById('bookingJourneyDate').value = journeyDate;
+            document.getElementById('bookingModal').classList.add('active');
+        }
+
+        // Close modal
+        function closeModal() {
+            document.getElementById('bookingModal').classList.remove('active');
+            document.getElementById('bookingForm').reset();
+        }
+
+        // View seats
+        async function viewSeats(trainId) {
+            try {
+                showLoading();
+                const response = await apiRequest(`/seats/train/${trainId}`);
+                hideLoading();
+
+                const seats = response.data;
+                const availableSeats = seats.filter(s => s.isAvailable);
+                const bookedSeats = seats.filter(s => !s.isAvailable);
+
+                showAlert(`Available: ${availableSeats.length} | Booked: ${bookedSeats.length}`, 'info');
+            } catch (error) {
+                hideLoading();
+                showAlert(error.message, 'error');
+            }
+        }
+
+        // Submit booking
+        document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const bookingData = {
+                trainId: parseInt(document.getElementById('trainId').value),
+                passengerName: document.getElementById('passengerName').value,
+                passengerAge: parseInt(document.getElementById('passengerAge').value),
+                passengerGender: document.getElementById('passengerGender').value,
+                journeyDate: document.getElementById('bookingJourneyDate').value
+            };
+
+            try {
+                showLoading();
+                const response = await apiRequest('/bookings/book', {
+                    method: 'POST',
+                    body: JSON.stringify(bookingData)
+                });
+                hideLoading();
+
+                if (response.success) {
+                    showAlert(`Booking successful! PNR: ${response.data.pnr}`, 'success');
+                    closeModal();
+                    
+                    setTimeout(() => {
+                        window.location.href = '/my-bookings.html';
+                    }, 2000);
+                }
+            } catch (error) {
+                hideLoading();
+                showAlert(error.message, 'error');
+            }
+        });
+
+        // Close modal on outside click
+        document.getElementById('bookingModal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>

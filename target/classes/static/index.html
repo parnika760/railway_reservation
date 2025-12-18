@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Railway Reservation System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h1>Railway Reservation System</h1>
+                <p>Book your train tickets online</p>
+            </div>
+
+            <div class="text-center">
+                <a href="/login.html" class="btn btn-primary btn-block mb-2">Login</a>
+                <a href="/register.html" class="btn btn-secondary btn-block">Register</a>
+            </div>
+
+            <div class="auth-link mt-4">
+                <h3 class="text-center">Features</h3>
+                <ul style="text-align: left; margin-top: 1rem;">
+                    <li>Search trains by source and destination</li>
+                    <li>Book tickets with automatic seat allocation</li>
+                    <li>View real-time seat availability</li>
+                    <li>Cancel bookings with automatic refund</li>
+                    <li>Track payment history</li>
+                    <li>Secure authentication</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script>
+        // Redirect if already logged in
+        if (isLoggedIn()) {
+            const user = getUser();
+            if (user.role === 'ADMIN') {
+                window.location.href = '/admin-dashboard.html';
+            } else {
+                window.location.href = '/dashboard.html';
+            }
+        }
+    </script>
+</body>
+</html>
